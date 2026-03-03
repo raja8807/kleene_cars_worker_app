@@ -4,8 +4,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 
 // Access environment variables directly if using Expo, or fallback to placeholders
-const updateSupabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://qvrcnwysdmzysggaaipz.supabase.co';
-const updateSupabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2cmNud3lzZG16eXNnZ2FhaXB6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA2MjQ2OTgsImV4cCI6MjA4NjIwMDY5OH0.gZrWBqXgt_EHRcdVKX7PZ3Xhq4KeTV2WNobDKMCLsHo';
+const updateSupabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const updateSupabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
 export const supabase = createClient(updateSupabaseUrl, updateSupabaseAnonKey, {
     auth: {

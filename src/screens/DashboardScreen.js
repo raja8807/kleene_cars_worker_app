@@ -6,6 +6,8 @@ import { useLocation } from '../context/LocationContext';
 import { supabase } from '../lib/supabase';
 import { Colors } from '../styles/colors';
 import { Ionicons } from '@expo/vector-icons';
+import axios from 'axios';
+
 import { useFocusEffect } from '@react-navigation/native';
 import OrderCard from '../components/OrderCard';
 
@@ -14,10 +16,12 @@ const DashboardScreen = () => {
     const { isTracking, startTracking, stopTracking, location } = useLocation();
 
     const [orders, setOrders] = useState([]);
-    const [isAvailable, setIsAvailable] = useState(true);
+    const [isAvailable, setIsAvailable] = useState(userData?.status === 'Active');
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [updatingParams, setUpdatingParams] = useState(null);
+    const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+
 
 
 
@@ -30,9 +34,17 @@ const DashboardScreen = () => {
         try {
             const workerId = userData.id;
 
+            // 1. Fetch Availability from DB
+            const { data: workerData, error: workerError } = await supabase
+                .from('workers')
+                .select('status')
+                .eq('auth_user_id', workerId)
+                .single();
 
-            // 1. Fetch Availability
-            // setIsAvailable(true)
+            if (!workerError && workerData) {
+                setIsAvailable(workerData.status === 'Active');
+            }
+
 
             // 2. Fetch ALL assigned orders
             const { data: assignmentsData, error: assignmentsError } = await supabase
@@ -84,6 +96,29 @@ const DashboardScreen = () => {
         // Ensure we re-fetch if userData is there
         if (userData?.id) fetchDashboardData();
     };
+
+    const toggleAvailability = async () => {
+        if (!session || !userData) return;
+
+        const newStatus = isAvailable ? 'Inactive' : 'Active';
+        setIsUpdatingStatus(true);
+
+        try {
+            const EXPO_PUBLIC_API_URL = process.env.EXPO_PUBLIC_API_URL;
+            await axios.put(`${EXPO_PUBLIC_API_URL}/api/workers/status`,
+                { status: newStatus },
+                { headers: { Authorization: `Bearer ${session.access_token}` } }
+            );
+
+            setIsAvailable(!isAvailable);
+        } catch (error) {
+            console.log('Error toggling status:', error);
+            Alert.alert('Error', 'Could not update your availability status. Please try again.');
+        } finally {
+            setIsUpdatingStatus(false);
+        }
+    };
+
 
 
     const handleStatusUpdate = async (orderId, newStatus) => {
@@ -140,13 +175,12 @@ const DashboardScreen = () => {
                     </Text>
                     <Switch
                         value={isAvailable}
-                        onValueChange={() => {
-
-                            setIsAvailable(!isAvailable);
-                        }}
+                        onValueChange={toggleAvailability}
+                        disabled={isUpdatingStatus}
                         trackColor={{ false: Colors.gray[200], true: Colors.success }}
                         thumbColor={'#fff'}
                     />
+
                 </View>
             </View>
         </View>

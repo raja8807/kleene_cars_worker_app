@@ -1,6 +1,8 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import { supabase } from '../lib/supabase';
 import { Alert } from 'react-native';
+import { registerForPushNotificationsAsync } from '../helpers/notificationHelper';
+import axios from 'axios';
 
 const AuthContext = createContext();
 
@@ -28,6 +30,9 @@ export const AuthProvider = ({ children }) => {
             setSession(session);
             if (session) {
                 checkUserRole(session);
+                if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
+                    handleRegisterToken(session);
+                }
             } else {
                 setUserData(null);
                 setLoading(false);
@@ -36,6 +41,23 @@ export const AuthProvider = ({ children }) => {
 
         return () => subscription.unsubscribe();
     }, []);
+
+    const handleRegisterToken = async (session) => {
+        try {
+            const token = await registerForPushNotificationsAsync();
+            if (token && session) {
+                const EXPO_PUBLIC_API_URL = process.env.EXPO_PUBLIC_API_URL;
+
+                await axios.put(`${EXPO_PUBLIC_API_URL}/api/workers/push-token`,
+                    { pushToken: token },
+                    { headers: { Authorization: `Bearer ${session.access_token}` } }
+                );
+                console.log('Push token registered successfully for worker');
+            }
+        } catch (error) {
+            console.log('Error registering push token:', error);
+        }
+    };
 
     const checkUserRole = async (session) => {
         try {

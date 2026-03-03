@@ -14,6 +14,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../styles/colors';
+import { calculateOrderPrice } from '../utils/priceHelpers';
+
 
 const PAYMENT_TYPES = ['Additional Charge', 'Labor', 'Travel', 'Parts', 'Others'];
 
@@ -33,16 +35,17 @@ const PaymentInitiationScreen = ({ route, navigation }) => {
     const [editingItem, setEditingItem] = useState({ index: null, name: '', price: '' });
 
     const calculateTotal = () => {
-        const orderTotal = order.order_items?.reduce((sum, item, index) => {
-            const price = modifiedPrices[index] !== undefined ? parseFloat(modifiedPrices[index]) : parseFloat(item.price || item.amount || 0);
-            return sum + price;
-        }, 0) || 0;
+        // Use the centralized calculation for the base order price (includes resource charges)
+        const { totalAmount: baseTotal } = calculateOrderPrice(order);
 
+        // Calculate total for additional payments added on this screen
         const additionalTotal = additionalPayments.reduce((sum, item) => {
             return sum + (parseFloat(item.amount || 0) * parseInt(item.quantity || 1));
         }, 0);
-        return orderTotal + additionalTotal;
+
+        return baseTotal + additionalTotal;
     };
+
 
     const handleAddPayment = () => {
         if (!newPayment.name || !newPayment.amount) {

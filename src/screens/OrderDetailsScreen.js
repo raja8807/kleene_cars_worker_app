@@ -17,6 +17,9 @@ const OrderDetailsScreen = ({ route, navigation }) => {
     const [evidence, setEvidence] = useState({ before: [], after: [] });
     const [loadingEvidence, setLoadingEvidence] = useState(false);
 
+
+
+
     const {
         id,
         status,
@@ -29,6 +32,12 @@ const OrderDetailsScreen = ({ route, navigation }) => {
         total_amount,
         payment_method
     } = order;
+
+    // console.log(order_items);
+
+
+    // [{"created_at": "2026-03-02T07:12:03.465778+00:00", "electricity_available": false, "id": "11000a50-f05f-4167-bb03-15f3c4b4635d", "image": "https://qvrcnwysdmzysggaaipz.supabase.co/storage/v1/object/public/catalog/services/1772434865761-505.jpg", "item_id": "6840fe7d-5e57-4cc3-b506-57bbaa3650b7", "item_type": "service", "name": "Polish wah", "order_id": "ee30d219-eba0-4f2c-9c2e-edfc9f8f4bd2", "price": 900, "quantity": 1, "water_available": true}, {"created_at": "2026-03-02T07:12:03.465778+00:00", "electricity_available": null, "id": "05d3f5ac-1ca1-4783-a1cd-37e7c21aca70", "image": "https://qvrcnwysdmzysggaaipz.supabase.co/storage/v1/object/public/catalog/categories/1770640611180-432.jpg", "item_id": "0359ae5c-e266-42d7-85a6-374e850976be", "item_type": "service", "name": "Ceramic Coating", "order_id": "ee30d219-eba0-4f2c-9c2e-edfc9f8f4bd2", "price": 3999, "quantity": 1, "water_available": null}, {"created_at": "2026-03-02T07:12:03.465778+00:00", "electricity_available": null, "id": "7f7d7a83-86d6-4cbe-8693-3224e0c6b469", "image": "https://qvrcnwysdmzysggaaipz.supabase.co/storage/v1/object/public/catalog/categories/1770640611180-432.jpg", "item_id": "ccd7b686-daa4-4008-b020-f0ce1ee629a7", "item_type": "service", "name": "Premium Foam Wash", "order_id": "ee30d219-eba0-4f2c-9c2e-edfc9f8f4bd2", "price": 399, "quantity": 1, "water_available": true}, {"created_at": "2026-03-02T07:12:03.465778+00:00", "electricity_available": null, "id": "f7cc3918-0c1b-4c42-b6ab-5f7b88e07c19", "image": "https://qvrcnwysdmzysggaaipz.supabase.co/storage/v1/object/public/catalog/categories/1770640611180-432.jpg", "item_id": "73515385-3851-403e-894c-377334d526d1", "item_type": "service", "name": "Interior Deep Clean", "order_id": "ee30d219-eba0-4f2c-9c2e-edfc9f8f4bd2", "price": 899, "quantity": 1, "water_available": null}]
+
 
     // Fetch Evidence on Mount
     useEffect(() => {
@@ -237,27 +246,30 @@ const OrderDetailsScreen = ({ route, navigation }) => {
     const performStatusUpdate = async (newStatus) => {
         setUpdating(true);
         try {
+            const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError || !session) {
+                throw new Error("User not authenticated");
+            }
+
             const updateData = { status: newStatus };
             if (newStatus === 'Completed') {
                 updateData.completed_at = new Date().toISOString();
             }
 
-            // 1. Update Order Status
-            const { error: orderError } = await supabase
-                .from('orders')
-                .update(updateData)
-                .eq('id', id);
+            const apiUrl = `${process.env.EXPO_PUBLIC_API_URL}/api/orders/${id}`;
 
-            if (orderError) throw orderError;
+            const response = await fetch(apiUrl, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${session.access_token}`
+                },
+                body: JSON.stringify(updateData)
+            });
 
-            // 2. Update Assignment Status
-            const { error: assignmentError } = await supabase
-                .from('worker_assignments')
-                .update({ status: newStatus })
-                .eq('order_id', id);
-
-            if (assignmentError) {
-                console.log('Note: Assignment status update failed', assignmentError.message);
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.error || 'Failed to update order status');
             }
 
             // Update local state to reflect change immediately
@@ -289,6 +301,21 @@ const OrderDetailsScreen = ({ route, navigation }) => {
                     <Ionicons name={actionIcon} size={20} color={Colors.primary} />
                 </TouchableOpacity>
             )}
+        </View>
+    );
+
+    const OrderItem = ({ icon, item }) => (
+        <View style={styles.detailRow}>
+            <View style={styles.iconContainer}>
+                <Ionicons name={icon} size={20} color={Colors.primary} />
+            </View>
+            <View style={styles.contentContainer}>
+                <Text style={styles.value}>{item.item_type} - {item.name} x {item.quantity} </Text>
+
+                <Text style={styles.label}>Water Available: {item.water_available ? 'Yes' : 'No'}</Text>
+                <Text style={styles.label}>Electricity Available: {item.electricity_available ? 'Yes' : 'No'}</Text>
+                <Text style={styles.value}>₹{item.price}/-</Text>
+            </View>
         </View>
     );
 
@@ -381,16 +408,27 @@ const OrderDetailsScreen = ({ route, navigation }) => {
                         label="Vehicle"
                         value={vehicleText}
                     />
-                    <DetailItem
-                        icon="cog"
-                        label="Service"
-                        value={serviceText}
-                    />
+
                     <DetailItem
                         icon="calendar"
                         label="Schedule"
                         value={`${new Date(scheduled_date).toDateString()} at ${scheduled_time}`}
                     />
+                </View>
+
+
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Order Items</Text>
+
+                    {
+                        order_items.map((item, index) => (
+                            <OrderItem
+                                key={index}
+                                icon="car-sport"
+                                item={item}
+                            />
+                        ))
+                    }
                 </View>
 
             </ScrollView>

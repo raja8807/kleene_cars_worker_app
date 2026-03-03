@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1083664661886",
+    "project_id": "kleenecars-worker",
+    "storage_bucket": "kleenecars-worker.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1083664661886:android:b974ec37a6864bf2dbc72f",
+        "android_client_info": {
+          "package_name": "com.kleenecarshsr.workerapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAC_FcNI8OEtGd4k9qoZ2_4GwwZ-W9AZhs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

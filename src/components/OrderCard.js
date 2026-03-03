@@ -25,8 +25,8 @@ const OrderCard = ({ order }) => {
     : "Vehicle info not available";
   const addressText = addresses
     ? [addresses.house, addresses.street, addresses.area, addresses.city]
-        .filter(Boolean)
-        .join(", ")
+      .filter(Boolean)
+      .join(", ")
     : "Address not available";
   const serviceText =
     order_items?.map((item) => item.name).join(", ") || "Service";
@@ -48,7 +48,6 @@ const OrderCard = ({ order }) => {
     }
   };
 
-  // console.log();
 
   return (
     <TouchableOpacity
@@ -149,6 +148,8 @@ const OrderCard = ({ order }) => {
               </View>
             </View>
           )}
+
+
         </View>
       </View>
     </TouchableOpacity>
@@ -238,6 +239,21 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: Colors.text.primary,
     lineHeight: 20,
+  },
+  priceContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 8,
+  },
+  priceLabel: {
+    fontSize: 14,
+    color: Colors.text.secondary,
+  },
+  priceValue: {
+    fontSize: 18,
+    fontWeight: "bold",
+    color: Colors.primary,
   },
 });
 

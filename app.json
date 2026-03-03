@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "kleene_cars_worker_app",
+    "name": "kleene Cars Worker",
     "slug": "kleene_cars_worker_app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -10,17 +10,19 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#4F46E5"
     },
     "ios": {
       "supportsTablet": true
     },
     "android": {
+      "package": "com.kleenecarshsr.workerapp",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#4F46E5"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "favicon": "./assets/favicon.png"

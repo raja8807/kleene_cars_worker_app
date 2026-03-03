@@ -6,6 +6,8 @@ import { supabase } from '../lib/supabase';
 import { Colors } from '../styles/colors';
 import { useFocusEffect } from '@react-navigation/native';
 import OrderCard from '../components/OrderCard';
+import { calculateOrderPrice } from '../utils/priceHelpers';
+
 
 const OrdersScreen = () => {
     const { userData } = useAuth();
@@ -18,17 +20,51 @@ const OrdersScreen = () => {
         if (!userData?.id) return;
 
         try {
-            const { data, error } = await supabase
+            // 1. Fetch base order data
+            const { data: assignments, error: assignmentsError } = await supabase
                 .from('worker_assignments')
                 .select('orders!inner(*, users(*), vehicles(*), addresses(*), order_items(*))')
                 .eq('worker_id', userData.id);
 
-            if (error) throw error;
+            if (assignmentsError) throw assignmentsError;
 
-            // Flatten the response to get just the order objects
-            // and sort them in JS since sorting by foreign table can be tricky
-            const formattedOrders = (data || [])
-                .map(item => item.orders)
+            let formattedOrders = (assignments || []).map(item => item.orders);
+
+            // 2. Fetch service details for all order items to calculate resource charges
+            const serviceIds = [...new Set(
+                formattedOrders.flatMap(o =>
+                    (o.order_items || [])
+                        .filter(oi => oi.item_type === 'service')
+                        .map(oi => oi.item_id)
+                )
+            )];
+
+            if (serviceIds.length > 0) {
+                const { data: services, error: servicesError } = await supabase
+                    .from('services')
+                    .select('*')
+                    .in('id', serviceIds);
+
+                if (!servicesError && services) {
+                    const servicesMap = services.reduce((acc, s) => ({ ...acc, [s.id]: s }), {});
+
+                    // Attach ServiceDetail to items
+                    formattedOrders = formattedOrders.map(order => ({
+                        ...order,
+                        order_items: (order.order_items || []).map(oi => ({
+                            ...oi,
+                            ServiceDetail: oi.item_type === 'service' ? servicesMap[oi.item_id] : null
+                        }))
+                    }));
+                }
+            }
+
+            // 3. Calculate totals and sort
+            formattedOrders = formattedOrders
+                .map(order => {
+                    const { totalAmount } = calculateOrderPrice(order);
+                    return { ...order, totalAmount };
+                })
                 .sort((a, b) => {
                     const dateA = new Date(`${a.scheduled_date}T${a.scheduled_time || '00:00'}`);
                     const dateB = new Date(`${b.scheduled_date}T${b.scheduled_time || '00:00'}`);
