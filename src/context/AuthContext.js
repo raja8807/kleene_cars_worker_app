@@ -116,6 +116,19 @@ export const AuthProvider = ({ children }) => {
     };
 
     const logout = async () => {
+        try {
+            if (session) {
+                const EXPO_PUBLIC_API_URL = process.env.EXPO_PUBLIC_API_URL;
+                await axios.put(`${EXPO_PUBLIC_API_URL}/api/workers/push-token`,
+                    { pushToken: null },
+                    { headers: { Authorization: `Bearer ${session.access_token}` } }
+                );
+                console.log('Push token cleared successfully for worker on logout');
+            }
+        } catch (error) {
+            console.log('Error clearing push token for worker on logout:', error);
+        }
+
         const { error } = await supabase.auth.signOut();
         if (error) console.log("Sign Out Error:", error.message);
     };

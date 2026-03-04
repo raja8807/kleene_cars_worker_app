@@ -9,23 +9,32 @@ import {
     TextInput,
     FlatList,
     Image,
-    Alert
+    Alert,
+    ActivityIndicator
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../styles/colors';
 import { calculateOrderPrice } from '../utils/priceHelpers';
+import { useAuth } from '../context/AuthContext';
 
+
+import QRCode from 'react-native-qrcode-svg';
 
 const PAYMENT_TYPES = ['Additional Charge', 'Labor', 'Travel', 'Parts', 'Others'];
 
 const PaymentInitiationScreen = ({ route, navigation }) => {
     const { order } = route.params;
+
+    const { userData } = useAuth();
+
     const [additionalPayments, setAdditionalPayments] = useState([]);
-    const [modifiedPrices, setModifiedPrices] = useState({}); // { index: price }
+    const [modifiedPrices, setModifiedPrices] = useState({});
     const [modalVisible, setModalVisible] = useState(false);
     const [editItemModalVisible, setEditItemModalVisible] = useState(false);
     const [qrVisible, setQrVisible] = useState(false);
+    const [upiUri, setUpiUri] = useState('');
+    const [loading, setLoading] = useState(false);
     const [newPayment, setNewPayment] = useState({
         name: '',
         type: 'Additional Charge',
@@ -33,6 +42,8 @@ const PaymentInitiationScreen = ({ route, navigation }) => {
         amount: ''
     });
     const [editingItem, setEditingItem] = useState({ index: null, name: '', price: '' });
+
+    const { resourceCharges } = calculateOrderPrice(order);
 
     const calculateTotal = () => {
         // Use the centralized calculation for the base order price (includes resource charges)
@@ -71,6 +82,72 @@ const PaymentInitiationScreen = ({ route, navigation }) => {
 
     const removePayment = (id) => {
         setAdditionalPayments(prev => prev.filter(item => item.id !== id));
+    };
+
+    const handleGenerateQR = async () => {
+        try {
+            setLoading(true);
+
+            // Prepare items for the backend
+            const orderItems = (order.order_items || []).map((item, index) => {
+                const currentPrice = modifiedPrices[index] !== undefined ? modifiedPrices[index] : (item.price || item.amount || 0);
+                return {
+                    type: 'Service',
+                    service_id: item.item_id,
+                    name: item.name,
+                    price: currentPrice,
+                    quantity: item.quantity || 1
+                };
+            });
+
+            const additionalItems = additionalPayments.map(item => ({
+                type: item.type,
+                name: item.name,
+                price: item.amount,
+                quantity: item.quantity
+            }));
+
+            // Extract resource charges (Water/Electricity) as line items
+            const { resourceCharges } = calculateOrderPrice(order);
+            const extraItems = [];
+            if (resourceCharges > 0) {
+                extraItems.push({
+                    type: 'Other',
+                    name: 'Resource Charges (Water/Electricity)',
+                    price: resourceCharges,
+                    quantity: 1
+                });
+            }
+
+            const allItems = [...orderItems, ...additionalItems, ...extraItems];
+
+            const response = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/api/payments`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    order_id: order.id,
+                    worker_id: userData.id,
+                    user_id: order.user_id,
+                    items: allItems
+                })
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+                setUpiUri(result.upiUri);
+                setQrVisible(true);
+            } else {
+                Alert.alert('Error', result.error || 'Failed to initiate payment');
+            }
+        } catch (error) {
+            console.error('Payment Error:', error);
+            Alert.alert('Error', 'An unexpected error occurred. Please try again.');
+        } finally {
+            setLoading(false);
+        }
     };
 
     const renderPaymentItem = ({ item }) => (
@@ -126,6 +203,17 @@ const PaymentInitiationScreen = ({ route, navigation }) => {
                             </TouchableOpacity>
                         );
                     })}
+
+                    {resourceCharges > 0 && (
+                        <View style={styles.orderItem}>
+                            <View style={styles.orderItemInfo}>
+                                <Text style={styles.itemName}>Resource Charges (Water/Electricity)</Text>
+                            </View>
+                            <View style={styles.itemPriceRow}>
+                                <Text style={styles.itemPrice}>₹{resourceCharges}</Text>
+                            </View>
+                        </View>
+                    )}
                 </View>
 
                 {/* Additional Payments Section */}
@@ -160,11 +248,18 @@ const PaymentInitiationScreen = ({ route, navigation }) => {
                 </View>
 
                 <TouchableOpacity
-                    style={styles.generateButton}
-                    onPress={() => setQrVisible(true)}
+                    style={[styles.generateButton, loading && { opacity: 0.7 }]}
+                    onPress={handleGenerateQR}
+                    disabled={loading}
                 >
-                    <Ionicons name="qr-code-outline" size={24} color="#fff" />
-                    <Text style={styles.generateButtonText}>Generate QR</Text>
+                    {loading ? (
+                        <ActivityIndicator color="#fff" size="small" />
+                    ) : (
+                        <Ionicons name="qr-code-outline" size={24} color="#fff" />
+                    )}
+                    <Text style={styles.generateButtonText}>
+                        {loading ? 'Processing...' : 'Generate QR'}
+                    </Text>
                 </TouchableOpacity>
             </ScrollView>
 
@@ -298,9 +393,17 @@ const PaymentInitiationScreen = ({ route, navigation }) => {
                         <Text style={styles.qrTitle}>Payment QR Code</Text>
                         <Text style={styles.qrAmount}>Total: ₹{calculateTotal()}</Text>
 
-                        <View style={styles.qrPlaceholder}>
-                            <Ionicons name="qr-code" size={200} color={Colors.text.primary} />
-                            <Text style={styles.qrSmallText}>DUMMY QR CODE</Text>
+                        <View style={styles.qrContainer}>
+                            {upiUri ? (
+                                <QRCode
+                                    value={upiUri}
+                                    size={200}
+                                    color={Colors.text.primary}
+                                    backgroundColor="white"
+                                />
+                            ) : (
+                                <ActivityIndicator size="large" color={Colors.primary} />
+                            )}
                         </View>
 
                         <Text style={styles.qrNote}>Show this QR code to the customer to receive payment.</Text>
@@ -629,18 +732,17 @@ const styles = StyleSheet.create({
         color: Colors.primary,
         marginBottom: 24,
     },
-    qrPlaceholder: {
+    qrContainer: {
         padding: 20,
-        backgroundColor: Colors.gray[100],
+        backgroundColor: 'white',
         borderRadius: 20,
         alignItems: 'center',
         marginBottom: 24,
-    },
-    qrSmallText: {
-        fontSize: 10,
-        color: Colors.text.secondary,
-        marginTop: 8,
-        letterSpacing: 2,
+        elevation: 2,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.1,
+        shadowRadius: 2,
     },
     qrNote: {
         textAlign: 'center',

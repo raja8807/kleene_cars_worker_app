@@ -49,7 +49,7 @@ const ProfileScreen = () => {
 
                 <View style={styles.ratingContainer}>
                     <Ionicons name="star" size={16} color={Colors.warning} />
-                    <Text style={styles.ratingText}>{userData?.rating || '4.8'} (24 reviews)</Text>
+                    <Text style={styles.ratingText}>{userData?.rating} </Text>
                 </View>
             </View>
 

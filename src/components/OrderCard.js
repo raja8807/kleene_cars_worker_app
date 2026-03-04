@@ -1,10 +1,10 @@
 import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { Colors } from "../styles/colors";
 
-const OrderCard = ({ order }) => {
+const OrderCard = ({ order, onStatusUpdate, isUpdating }) => {
   const navigation = useNavigation();
 
   const {
@@ -32,20 +32,13 @@ const OrderCard = ({ order }) => {
     order_items?.map((item) => item.name).join(", ") || "Service";
 
   const getStatusColor = () => {
-    switch (status) {
-      case "Worker Assigned":
-        return Colors.warning;
-      case "Worker Reached Location":
-        return Colors.primary;
-      case "Service Ongoing":
-        return "#8B5CF6"; // Violet
-      case "Completed":
-        return Colors.success;
-      case "Cancelled":
-        return Colors.error;
-      default:
-        return Colors.gray[500];
-    }
+    const s = status?.trim();
+    if (s === "Worker Assigned" || s === "Assigned") return Colors.warning;
+    if (s === "Worker Reached Location" || s === "Reached Location") return Colors.primary;
+    if (s === "Service Ongoing" || s === "Ongoing") return "#8B5CF6";
+    if (s === "Completed") return Colors.success;
+    if (s === "Cancelled") return Colors.error;
+    return Colors.gray[500];
   };
 
 
@@ -149,7 +142,23 @@ const OrderCard = ({ order }) => {
             </View>
           )}
 
-
+          {(status?.toLowerCase().includes("assigned") || status === "Assigned") && (
+            <TouchableOpacity
+              style={[styles.reachedButton, isUpdating && styles.buttonDisabled]}
+              onPress={() => onStatusUpdate(id, "Worker Reached Location")}
+              activeOpacity={0.8}
+              disabled={isUpdating}
+            >
+              {isUpdating ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <>
+                  <Ionicons name="location" size={18} color="#fff" />
+                  <Text style={styles.reachedButtonText}>I Have Reached</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </TouchableOpacity>
@@ -254,6 +263,24 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "bold",
     color: Colors.primary,
+  },
+  reachedButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.primary,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginTop: 8,
+    gap: 8,
+  },
+  reachedButtonText: {
+    color: "#fff",
+    fontSize: 14,
+    fontWeight: "bold",
+  },
+  buttonDisabled: {
+    opacity: 0.7,
   },
 });
 

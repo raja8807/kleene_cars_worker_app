@@ -5,7 +5,6 @@ import { useAuth } from '../context/AuthContext';
 import { useLocation } from '../context/LocationContext';
 import { supabase } from '../lib/supabase';
 import { Colors } from '../styles/colors';
-import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 
 import { useFocusEffect } from '@react-navigation/native';
@@ -13,7 +12,7 @@ import OrderCard from '../components/OrderCard';
 
 const DashboardScreen = () => {
     const { userData, session } = useAuth();
-    const { isTracking, startTracking, stopTracking, location } = useLocation();
+    const { isTracking, startTracking, stopTracking } = useLocation();
 
     const [orders, setOrders] = useState([]);
     const [isAvailable, setIsAvailable] = useState(userData?.status === 'Active');
@@ -21,11 +20,6 @@ const DashboardScreen = () => {
     const [refreshing, setRefreshing] = useState(false);
     const [updatingParams, setUpdatingParams] = useState(null);
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
-
-
-
-
-
 
 
     const fetchDashboardData = async () => {
@@ -122,6 +116,7 @@ const DashboardScreen = () => {
 
 
     const handleStatusUpdate = async (orderId, newStatus) => {
+        if (!session) return;
         setUpdatingParams({ orderId, status: newStatus });
         try {
             const updateData = { status: newStatus };
@@ -129,14 +124,14 @@ const DashboardScreen = () => {
                 updateData.completed_at = new Date().toISOString();
             }
 
-            const { error } = await supabase
-                .from('orders')
-                .update(updateData)
-                .eq('id', orderId);
+            const EXPO_PUBLIC_API_URL = process.env.EXPO_PUBLIC_API_URL;
+            await axios.put(`${EXPO_PUBLIC_API_URL}/api/orders/${orderId}`,
+                updateData,
+                { headers: { Authorization: `Bearer ${session.access_token}` } }
+            );
 
-            if (error) throw error;
-
-            fetchDashboardData();
+            await fetchDashboardData();
+            Alert.alert('Success', 'Customer notified that you have reached the location.');
         } catch (error) {
             console.log('Error updating status:', error.message);
             Alert.alert('Error', 'Could not update status');
@@ -147,22 +142,16 @@ const DashboardScreen = () => {
 
     // Prepare Sections for List
     const sections = [
-        { title: 'New Assigned', data: orders.filter(o => o.status === 'Worker Assigned') },
-        { title: 'Reached Location', data: orders.filter(o => o.status === 'Worker Reached Location') },
-        { title: 'Service Ongoing', data: orders.filter(o => o.status === 'Service Ongoing') },
+        { title: 'New Assigned', data: orders.filter(o => o.status === 'Worker Assigned' || o.status === 'Assigned') },
+        { title: 'Reached Location', data: orders.filter(o => o.status === 'Worker Reached Location' || o.status === 'Reached Location') },
+        { title: 'Service Ongoing', data: orders.filter(o => o.status === 'Service Ongoing' || o.status === 'Ongoing') },
     ].filter(s => s.data.length > 0);
 
 
 
     const renderHeader = () => (
         <View>
-            {
-                location && (
-                    <View style={styles.locationContainer}>
-                        <Text style={styles.locationText}>{location.coords.latitude}, {location.coords.longitude}</Text>
-                    </View>
-                )
-            }
+
             <View style={styles.header}>
 
                 <View>
@@ -195,6 +184,8 @@ const DashboardScreen = () => {
     const renderItem = ({ item }) => (
         <OrderCard
             order={item}
+            onStatusUpdate={handleStatusUpdate}
+            isUpdating={updatingParams?.orderId === item.id}
         />
     );
 
